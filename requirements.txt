@@ -1,8 +1,2 @@
-flask>=2.0
-flask-cors
-joblib
-numpy
-pandas
-pyserial>=3.5
-scikit-learn
-xgboost
+TBB==0.2
+wheel==0.46.3
