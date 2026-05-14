@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TPMS — Tyre Intelligence System</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&family=Exo+2:wght@200;300;400;600&display=swap" rel="stylesheet">
+<style>
+/* ── CSS VARIABLES ─────────────────────────────────────────────── */
+:root {
+  --bg:        #070c14;
+  --panel:     #0c1422;
+  --panel2:    #101c2e;
+  --border:    #1a2d4a;
+  --accent:    #00d4ff;
+  --accent2:   #00ff9d;
+  --good:      #00ff9d;
+  --warn:      #ffb800;
+  --danger:    #ff3c5a;
+  --text:      #c8dff5;
+  --muted:     #4a6a8a;
+  --glow:      0 0 20px rgba(0,212,255,0.3);
+  --glow2:     0 0 20px rgba(0,255,157,0.3);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Exo 2', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Animated grid background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── HEADER ────────────────────────────────────────────────────── */
+header {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 40px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(0,212,255,0.05) 0%, transparent 100%);
+}
+
+.logo-icon {
+  width: 48px; height: 48px;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px;
+  box-shadow: var(--glow);
+  flex-shrink: 0;
+}
+
+header h1 {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: #fff;
+  text-transform: uppercase;
+}
+
+header h1 span { color: var(--accent); }
+
+.subtitle {
+  font-size: 0.75rem;
+  letter-spacing: 3px;
+  color: var(--muted);
+  text-transform: uppercase;
+  font-family: 'Share Tech Mono', monospace;
+}
+
+.header-badges {
+  margin-left: auto;
+  display: flex;
+  gap: 12px;
+}
+
+.badge {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+  padding: 5px 12px;
+  border: 1px solid var(--accent2);
+  color: var(--accent2);
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.badge.serial-badge { max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge.serial-badge.state-ok { border-color: var(--accent2); color: var(--accent2); }
+.badge.serial-badge.state-wait { border-color: var(--warn); color: var(--warn); }
+.badge.serial-badge.state-off { border-color: var(--danger); color: var(--danger); }
+.badge.link-warn-badge { display: none; border-color: var(--danger); color: var(--danger); animation: pulse-warn 2s ease-in-out infinite; }
+@keyframes pulse-warn { 0%,100%{opacity:1;} 50%{opacity:0.65;} }
+
+.mode-toggle-wrap {
+  display: flex; gap: 8px; margin-bottom: 4px;
+}
+.mode-toggle-wrap .preset-btn {
+  flex: 1; font-size: 0.68rem; letter-spacing: 1px;
+}
+.mode-toggle-wrap .preset-btn.mode-active {
+  border-color: var(--accent); color: var(--accent); box-shadow: var(--glow);
+}
+
+.predict-btn:disabled {
+  opacity: 0.45; cursor: not-allowed; pointer-events: none;
+}
+
+.left-panel.esp32-live-lock .sensor-card input,
+.left-panel.esp32-live-lock .sensor-card select,
+.left-panel.esp32-live-lock .sensor-card .slider-group input,
+.left-panel.esp32-live-lock .sensor-card .event-toggle input,
+.left-panel.esp32-live-lock .upload-zone input,
+.left-panel.esp32-live-lock > div:not(.mode-toggle-wrap) .preset-btn {
+  pointer-events: none;
+  opacity: 0.78;
+}
+.left-panel.esp32-live-lock .mode-toggle-wrap .preset-btn {
+  pointer-events: auto;
+  opacity: 1;
+}
+.left-panel.esp32-live-lock .live-demo-row .preset-btn {
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+/* ── LAYOUT ────────────────────────────────────────────────────── */
+.main {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 0;
+  min-height: calc(100vh - 89px);
+}
+
+/* ── LEFT PANEL ────────────────────────────────────────────────── */
+.left-panel {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 28px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.section-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 3px;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ── SENSOR CARD ───────────────────────────────────────────────── */
+.sensor-card {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+  transition: border-color 0.2s;
+}
+
+.sensor-card:hover { border-color: rgba(0,212,255,0.3); }
+
+.sensor-card h3 {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.input-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.input-row.three { grid-template-columns: 1fr 1fr 1fr; }
+
+.input-group { display: flex; flex-direction: column; gap: 5px; }
+
+.input-group label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 1px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.input-group input, .input-group select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.85rem;
+  padding: 8px 10px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  width: 100%;
+}
+
+.input-group input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 10px rgba(0,212,255,0.15);
+}
+
+/* Event toggles */
+.event-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+.event-toggle {
+  position: relative;
+  cursor: pointer;
+}
+
+.event-toggle input { display: none; }
+
+.event-toggle .toggle-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  transition: all 0.2s;
+  font-size: 1.4rem;
+}
+
+.event-toggle .toggle-label span {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.7rem;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.event-toggle input:checked + .toggle-label {
+  border-color: var(--warn);
+  background: rgba(255,184,0,0.08);
+  box-shadow: 0 0 12px rgba(255,184,0,0.2);
+}
+
+.event-toggle input:checked + .toggle-label span { color: var(--warn); }
+
+/* Sliders */
+.slider-group { display: flex; flex-direction: column; gap: 6px; }
+
+.slider-group label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 1px;
+  color: var(--muted);
+  text-transform: uppercase;
+  display: flex;
+  justify-content: space-between;
+}
+
+.slider-group label .val {
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+input[type=range] {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--border);
+  outline: none;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(0,212,255,0.5);
+}
+
+/* ── PREDICT BUTTON ────────────────────────────────────────────── */
+.predict-btn {
+  width: 100%;
+  padding: 16px;
+  background: transparent;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  color: var(--accent);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 5px;
+  text-transform: uppercase;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s;
+}
+
+.predict-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform: translateX(-101%);
+  transition: transform 0.3s;
+}
+
+.predict-btn:hover::before { transform: translateX(0); }
+.predict-btn:hover { color: var(--bg); box-shadow: var(--glow); }
+.predict-btn:active { transform: scale(0.98); }
+.predict-btn span { position: relative; z-index: 1; }
+
+/* Preset buttons */
+.presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.preset-btn {
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+
+.preset-btn:hover {
+  border-color: var(--accent2);
+  color: var(--accent2);
+  background: rgba(0,255,157,0.05);
+}
+
+/* ── RIGHT PANEL ───────────────────────────────────────────────── */
+.right-panel {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  overflow-y: auto;
+}
+
+/* ── HEALTH GAUGE ──────────────────────────────────────────────── */
+.gauge-section {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 24px;
+  align-items: center;
+}
+
+.gauge-container {
+  position: relative;
+  width: 260px;
+  height: 260px;
+}
+
+.gauge-svg { width: 100%; height: 100%; }
+
+.gauge-number {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  margin-top: 20px;
+}
+
+.gauge-number .value {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 3.5rem;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1;
+  display: block;
+}
+
+.gauge-number .unit {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 3px;
+  color: var(--muted);
+}
+
+.gauge-number .status-label {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
+/* ── METRICS GRID ──────────────────────────────────────────────── */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.metric-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+  position: relative;
+  overflow: hidden;
+}
+
+.metric-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.metric-card.active::before { opacity: 1; }
+
+.metric-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.metric-value {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1;
+}
+
+.metric-unit {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+.metric-sub {
+  font-size: 0.7rem;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+/* ── MODEL INFO STRIP ──────────────────────────────────────────── */
+.model-strip {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 22px;
+  display: flex;
+  gap: 30px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.model-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.model-stat .label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.model-stat .val {
+  font-family: 'Rajdhani', monospace;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--accent2);
+}
+
+/* ── FEATURE IMPORTANCE BAR ────────────────────────────────────── */
+.feature-bars { display: flex; flex-direction: column; gap: 10px; }
+
+.feature-bar-row {
+  display: grid;
+  grid-template-columns: 160px 1fr 50px;
+  align-items: center;
+  gap: 10px;
+}
+
+.feature-bar-name {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.feature-bar-track {
+  background: var(--border);
+  border-radius: 4px;
+  height: 8px;
+  overflow: hidden;
+}
+
+.feature-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.feature-bar-pct {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--muted);
+  text-align: right;
+}
+
+/* ── WEAR TIMELINE ─────────────────────────────────────────────── */
+.timeline-canvas {
+  width: 100%;
+  height: 120px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+/* ── EVENT LOG ─────────────────────────────────────────────────── */
+.event-log {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  max-height: 180px;
+  overflow-y: auto;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.72rem;
+}
+
+.log-entry {
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  display: flex;
+  gap: 12px;
+}
+
+.log-time { color: var(--muted); width: 55px; flex-shrink: 0; }
+.log-msg  { color: var(--text); }
+.log-good  { color: var(--accent2); }
+.log-warn  { color: var(--warn); }
+.log-crit  { color: var(--danger); }
+
+/* ── SCROLLBAR ─────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* ── SCAN LINE ANIMATION ───────────────────────────────────────── */
+@keyframes scan {
+  0%   { transform: translateY(-100%); }
+  100% { transform: translateY(100vh); }
+}
+
+.scan-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, rgba(0,212,255,0.4), transparent);
+  animation: scan 4s linear infinite;
+  pointer-events: none;
+  z-index: 100;
+}
+
+/* ── PULSE ANIMATION ───────────────────────────────────────────── */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+
+.live-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent2);
+  animation: pulse 1.5s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+/* ── CSV UPLOAD ────────────────────────────────────────────────── */
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--accent);
+  background: rgba(0,212,255,0.03);
+}
+
+.upload-zone input[type=file] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+
+.upload-zone .up-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+/* ── RESPONSIVE ────────────────────────────────────────────────── */
+@media (max-width: 960px) {
+  .main { grid-template-columns: 1fr; }
+  .gauge-section { grid-template-columns: 1fr; justify-items: center; }
+  header { padding: 16px 20px; }
+  header h1 { font-size: 1.4rem; }
+  .header-badges { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="scan-overlay"></div>
+
+<!-- ── HEADER ─────────────────────────────────────────────────────────── -->
+<header>
+  <div class="logo-icon">🛞</div>
+  <div>
+    <h1>T<span>P</span>MS <span>AI</span></h1>
+    <div class="subtitle">Tyre Predictive Monitoring System</div>
+  </div>
+  <div class="header-badges">
+    <div class="badge">XGB Model v2.0</div>
+    <div class="badge" style="border-color:var(--accent2);color:var(--accent2);">R² = 0.9997</div>
+    <div class="badge serial-badge state-off" id="serialConnBadge" title="USB serial / ESP32">SERIAL: —</div>
+    <div class="badge link-warn-badge" id="linkWarnBadge">⚠ TELEMETRY LINK</div>
+  </div>
+</header>
+
+<!-- ── MAIN LAYOUT ────────────────────────────────────────────────────── -->
+<div class="main">
+
+  <!-- ════ LEFT PANEL ════ -->
+  <div class="left-panel" id="leftPanelRoot">
+
+    <div class="mode-toggle-wrap">
+      <button type="button" class="preset-btn mode-active" id="modeManualBtn" onclick="setDashboardMode('manual')">MANUAL MODE</button>
+      <button type="button" class="preset-btn" id="modeLiveBtn" onclick="setDashboardMode('live')">LIVE ESP32</button>
+    </div>
+    <div style="font-size:0.65rem;color:var(--muted);font-family:'Share Tech Mono',monospace;margin-bottom:10px;letter-spacing:0.5px;">
+      Manual uses <code style="color:var(--accent)">POST /predict</code>. Live polls <code style="color:var(--accent)">GET /live_data</code> (1 Hz). Replace <code>TelemetryTransport.pullLiveSnapshot</code> with WebSocket later.
+    </div>
+
+    <!-- Presets -->
+    <div>
+      <div class="section-label">⚡ Quick Scenarios</div>
+      <div class="presets">
+        <button class="preset-btn" onclick="loadPreset('smooth')">🟢 Smooth Drive</button>
+        <button class="preset-btn" onclick="loadPreset('braking')">🔴 Hard Braking</button>
+        <button class="preset-btn" onclick="loadPreset('corner')">🟡 Sharp Corner</button>
+        <button class="preset-btn" onclick="loadPreset('pothole')">⚠️ Pothole</button>
+        <button class="preset-btn" onclick="loadPreset('highway')">🚗 Highway</button>
+        <button class="preset-btn" onclick="loadPreset('worn')">💀 Worn Tyre</button>
+      </div>
+    </div>
+
+    <!-- IMU Sensor -->
+    <div class="sensor-card">
+      <h3>📐 IMU — MPU6050</h3>
+      <div class="input-row three">
+        <div class="input-group">
+          <label>Ax (m/s²)</label>
+          <input type="number" id="ax" value="-0.82" step="0.01">
+        </div>
+        <div class="input-group">
+          <label>Ay (m/s²)</label>
+          <input type="number" id="ay" value="-0.35" step="0.01">
+        </div>
+        <div class="input-group">
+          <label>Az (m/s²)</label>
+          <input type="number" id="az" value="9.81" step="0.01">
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label>Gx (°/s)</label>
+          <input type="number" id="gx" value="0.02" step="0.01">
+        </div>
+        <div class="input-group">
+          <label>Acc Magnitude</label>
+          <input type="number" id="acc_mag_disp" value="9.85" readonly style="color:var(--muted);">
+        </div>
+      </div>
+    </div>
+
+    <!-- Motion -->
+    <div class="sensor-card">
+      <h3>🏎 Motion & Position</h3>
+      <div class="slider-group">
+        <label>Speed <span class="val" id="speed_val">45 km/h</span></label>
+        <input type="range" id="speed_kmph" min="0" max="120" value="45"
+               oninput="document.getElementById('speed_val').textContent=this.value+' km/h'">
+      </div>
+      <br>
+      <div class="slider-group">
+        <label>Steering Angle <span class="val" id="angle_val">245°</span></label>
+        <input type="range" id="steering_angle" min="0" max="360" value="245"
+               oninput="document.getElementById('angle_val').textContent=this.value+'°'">
+      </div>
+      <br>
+      <div class="input-row">
+        <div class="input-group">
+          <label>Distance cm (HC-SR04)</label>
+          <input type="number" id="distance_cm" value="25.5" step="0.1">
+        </div>
+        <div class="input-group">
+          <label>GPS Speed km/h</label>
+          <input type="number" id="gps_speed_kmph" value="44.8" step="0.1">
+        </div>
+      </div>
+    </div>
+
+    <!-- Events -->
+    <div class="sensor-card">
+      <h3>⚡ Event Detection</h3>
+      <div class="event-grid">
+        <label class="event-toggle">
+          <input type="checkbox" id="braking">
+          <div class="toggle-label">🛑<span>Braking</span></div>
+        </label>
+        <label class="event-toggle">
+          <input type="checkbox" id="turning">
+          <div class="toggle-label">🔄<span>Turning</span></div>
+        </label>
+        <label class="event-toggle">
+          <input type="checkbox" id="pothole">
+          <div class="toggle-label">💥<span>Pothole</span></div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Session Data -->
+    <div class="sensor-card">
+      <h3>📊 Session Context</h3>
+      <div class="input-row">
+        <div class="input-group">
+          <label>Total Dist (km)</label>
+          <input type="number" id="total_dist_km" value="13.85" step="0.01">
+        </div>
+        <div class="input-group">
+          <label>Time (ms)</label>
+          <input type="number" id="time_ms" value="50000" step="1000">
+        </div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group">
+          <label>Cum. Brakes</label>
+          <input type="number" id="cum_braking" value="5" min="0">
+        </div>
+        <div class="input-group">
+          <label>Cum. Turns</label>
+          <input type="number" id="cum_turning" value="12" min="0">
+        </div>
+        <div class="input-group">
+          <label>Cum. Potholes</label>
+          <input type="number" id="cum_pothole" value="1" min="0">
+        </div>
+      </div>
+    </div>
+
+    <!-- CSV Upload -->
+    <div>
+      <div class="section-label">📂 Batch Predict from CSV</div>
+      <div class="upload-zone" id="dropZone">
+        <input type="file" id="csvFile" accept=".csv" onchange="handleCSVUpload(event)">
+        <div class="up-label">📂 Drop data_tpms.csv here or click to upload</div>
+        <div style="margin-top:6px;font-size:0.65rem;color:var(--muted);font-family:monospace;">
+          Reads first row → auto-fills all fields
+        </div>
+      </div>
+    </div>
+
+    <!-- Predict -->
+    <button class="predict-btn" onclick="predict()">
+      <span>⚡ PREDICT TYRE HEALTH</span>
+    </button>
+    <div class="live-demo-row" style="display:flex;gap:10px;margin-top:12px;">
+      <button id="liveStartBtn" class="preset-btn" style="flex:1;" onclick="startLiveDemo()">▶ Start Live Demo</button>
+      <button id="liveStopBtn" class="preset-btn" style="flex:1;" onclick="stopLiveDemo()" disabled>■ Stop Live Demo</button>
+    </div>
+    <div id="liveStatus" style="margin-top:8px;font-size:0.72rem;color:var(--muted);font-family:monospace;">
+      Live demo: OFF
+    </div>
+
+  </div>
+
+  <!-- ════ RIGHT PANEL ════ -->
+  <div class="right-panel">
+
+    <!-- Gauge + Metrics -->
+    <div class="gauge-section">
+      <div class="gauge-container">
+        <svg class="gauge-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          <!-- Outer ring -->
+          <circle cx="100" cy="100" r="90" fill="none" stroke="#1a2d4a" stroke-width="2"/>
+          <!-- Background arc -->
+          <path id="gaugeTrack" d="" fill="none" stroke="#1a2d4a" stroke-width="14" stroke-linecap="round"/>
+          <!-- Fill arc -->
+          <path id="gaugeFill" d="" fill="none" stroke="#00d4ff" stroke-width="14" stroke-linecap="round"
+                style="transition: all 0.8s cubic-bezier(0.4,0,0.2,1)"/>
+          <!-- Tick marks -->
+          <g id="ticks"></g>
+          <!-- Center dot -->
+          <circle cx="100" cy="100" r="6" fill="#00d4ff" opacity="0.4"/>
+        </svg>
+        <div class="gauge-number">
+          <span class="value" id="healthValue">--</span>
+          <span class="unit">TYRE HEALTH %</span>
+          <div id="statusLabel" class="status-label">AWAITING DATA</div>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card" id="mc-remaining">
+          <div class="metric-label">Remaining Range</div>
+          <div class="metric-value" id="m-remaining">--<span class="metric-unit">km</span></div>
+          <div class="metric-sub" id="m-remaining-sub">Estimated tyre life left</div>
+        </div>
+        <div class="metric-card" id="mc-wear">
+          <div class="metric-label">Wear Rate</div>
+          <div class="metric-value" id="m-wear">--</div>
+          <div class="metric-sub" id="m-wear-sub">Units per second</div>
+        </div>
+        <div class="metric-card" id="mc-impact">
+          <div class="metric-label">Event Impact</div>
+          <div class="metric-value" id="m-impact">--</div>
+          <div class="metric-sub">Combined event stress</div>
+        </div>
+        <div class="metric-card" id="mc-condition">
+          <div class="metric-label">Road Condition</div>
+          <div class="metric-value" id="m-condition" style="font-size:1.1rem">--</div>
+          <div class="metric-sub" id="m-condition-sub">Based on sensor fusion</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Model Performance Strip -->
+    <div>
+      <div class="section-label">🤖 Model Performance</div>
+      <div class="model-strip">
+        <div class="model-stat"><div class="label">Algorithm</div><div class="val" style="color:var(--accent)">Random Forest</div></div>
+        <div class="model-stat"><div class="label">Trees</div><div class="val">300</div></div>
+        <div class="model-stat"><div class="label">R² Score</div><div class="val">0.9997</div></div>
+        <div class="model-stat"><div class="label">MAE</div><div class="val">0.28%</div></div>
+        <div class="model-stat"><div class="label">RMSE</div><div class="val">0.55%</div></div>
+        <div class="model-stat"><div class="label">OOB Score</div><div class="val">0.9996</div></div>
+        <div class="model-stat"><div class="label">CV R²</div><div class="val">0.9996 ± 0.0001</div></div>
+        <div class="model-stat"><div class="label">Training Rows</div><div class="val">1,600</div></div>
+        <div class="model-stat"><div class="label">Features</div><div class="val">34</div></div>
+      </div>
+    </div>
+
+    <!-- Feature Importance -->
+    <div>
+      <div class="section-label">📊 Feature Importance</div>
+      <div class="feature-bars" id="featureBars">
+        <!-- Filled by JS -->
+      </div>
+    </div>
+
+    <!-- Wear Timeline -->
+    <div>
+      <div class="section-label">📈 Tyre Health History</div>
+      <canvas class="timeline-canvas" id="timelineCanvas"></canvas>
+    </div>
+
+    <!-- Event Log -->
+    <div>
+      <div class="section-label"><span class="live-dot"></span> Prediction Log</div>
+      <div class="event-log" id="eventLog">
+        <div class="log-entry">
+          <span class="log-time">00:00:00</span>
+          <span class="log-msg" style="color:var(--muted)">System ready. Configure sensors and click PREDICT.</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+//  MODEL DATA (extracted from trained Random Forest)
+//  In production: POST to a Flask/FastAPI server running the .pkl
+// ═══════════════════════════════════════════════════════════════════
+
+const MODEL_META = {
+  r2: 0.9997, mae: 0.2797, rmse: 0.5509, oob: 0.9996,
+  top_features: {
+    "time_norm":           0.1859,
+    "cumulative_pothole":  0.1606,
+    "cumulative_turning":  0.1579,
+    "total_dist_km":       0.1504,
+    "cumulative_braking":  0.1030,
+    "speed_kmph_roll_mean":0.0633,
+    "speed_kmph":          0.0626,
+    "gps_speed_kmph":      0.0553,
+    "speed_sq":            0.0508,
+    "az_roll_mean":        0.0010
+  }
+};
+
+// Wear min/max from training data
+const WEAR_MIN = 1.014;
+const WEAR_MAX = 151.45;
+const MAX_TYRE_KM = 50000;
+
+// Health history
+const healthHistory = [];
+let predCount = 0;
+let simDemoTimer = null;
+let esp32PollTimer = null;
+let dashboardMode = 'manual'; // 'manual' | 'live'
+let lastLivePayload = null;
+const LIVE_POLL_MS = 1000;
+let simTimeMs = 50_000;
+let simTotalDistKm = 14.0;
+
+/** Pluggable transport: today HTTP polling; later replace with Socket.IO `on('telemetry')`. */
+const TelemetryTransport = {
+  async pullLiveSnapshot() {
+    const res = await fetch('/live_data', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  },
+};
+
+// ── GAUGE SETUP ─────────────────────────────────────────────────────
+const R = 80, CX = 100, CY = 100;
+const START_ANGLE = 225 * Math.PI / 180;
+const END_ANGLE   = 315 * Math.PI / 180 + Math.PI;  // 270° sweep
+
+function polarToXY(angle, r) {
+  return { x: CX + r * Math.cos(angle), y: CY + r * Math.sin(angle) };
+}
+
+function describeArc(startA, endA, r) {
+  const s = polarToXY(startA, r), e = polarToXY(endA, r);
+  const large = (endA - startA) > Math.PI ? 1 : 0;
+  return `M ${s.x} ${s.y} A ${r} ${r} 0 ${large} 1 ${e.x} ${e.y}`;
+}
+
+function initGauge() {
+  const track = document.getElementById('gaugeTrack');
+  const fill  = document.getElementById('gaugeFill');
+  track.setAttribute('d', describeArc(START_ANGLE, START_ANGLE + 1.5 * Math.PI, R));
+  fill.setAttribute('d', describeArc(START_ANGLE, START_ANGLE + 0.001, R));
+
+  // Tick marks
+  const ticks = document.getElementById('ticks');
+  for (let i = 0; i <= 10; i++) {
+    const a = START_ANGLE + (i / 10) * 1.5 * Math.PI;
+    const inner = polarToXY(a, R - 10);
+    const outer = polarToXY(a, R - 2);
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', inner.x); line.setAttribute('y1', inner.y);
+    line.setAttribute('x2', outer.x); line.setAttribute('y2', outer.y);
+    line.setAttribute('stroke', '#1a2d4a'); line.setAttribute('stroke-width', '2');
+    ticks.appendChild(line);
+  }
+}
+
+function updateGauge(health) {
+  const fill = document.getElementById('gaugeFill');
+  const sweep = (health / 100) * 1.5 * Math.PI;
+  const endA  = START_ANGLE + Math.max(sweep, 0.001);
+  fill.setAttribute('d', describeArc(START_ANGLE, endA, R));
+
+  let color;
+  if (health >= 75) color = '#00ff9d';
+  else if (health >= 50) color = '#00d4ff';
+  else if (health >= 25) color = '#ffb800';
+  else color = '#ff3c5a';
+
+  fill.setAttribute('stroke', color);
+  fill.style.filter = `drop-shadow(0 0 6px ${color})`;
+}
+
+// ── FEATURE IMPORTANCE BARS ─────────────────────────────────────────
+function initFeatureBars() {
+  const container = document.getElementById('featureBars');
+  const entries = Object.entries(MODEL_META.top_features);
+  const maxVal  = Math.max(...entries.map(e => e[1]));
+
+  container.innerHTML = entries.map(([name, val]) => `
+    <div class="feature-bar-row">
+      <div class="feature-bar-name">${name}</div>
+      <div class="feature-bar-track">
+        <div class="feature-bar-fill" style="width:${(val/maxVal*100).toFixed(1)}%"></div>
+      </div>
+      <div class="feature-bar-pct">${(val*100).toFixed(1)}%</div>
+    </div>
+  `).join('');
+}
+
+// ══ MANUAL vs LIVE ESP32 — shared form I/O & UI updates ═══════════════════════════════════
+
+function readFormInputs() {
+  return {
+    ax:         parseFloat(document.getElementById('ax').value)             || 0,
+    ay:         parseFloat(document.getElementById('ay').value)             || 0,
+    az:         parseFloat(document.getElementById('az').value)            || 9.81,
+    gx:         parseFloat(document.getElementById('gx').value)            || 0,
+    speed:      parseFloat(document.getElementById('speed_kmph').value)    || 0,
+    angle:      parseFloat(document.getElementById('steering_angle').value)|| 245,
+    dist:       parseFloat(document.getElementById('distance_cm').value)    || 25,
+    gpsSpeed:   parseFloat(document.getElementById('gps_speed_kmph').value) || 0,
+    braking:    document.getElementById('braking').checked ? 1 : 0,
+    turning:    document.getElementById('turning').checked ? 1 : 0,
+    pothole:    document.getElementById('pothole').checked ? 1 : 0,
+    cumBraking: parseInt(document.getElementById('cum_braking').value, 10)     || 0,
+    cumTurning: parseInt(document.getElementById('cum_turning').value, 10)     || 0,
+    cumPothole: parseInt(document.getElementById('cum_pothole').value, 10)     || 0,
+    totalDist:  parseFloat(document.getElementById('total_dist_km').value)   || 0,
+    timeMs:     parseFloat(document.getElementById('time_ms').value)         || 0
+  };
+}
+
+function writeFormFromTelemetry(t) {
+  if (!t || typeof t !== 'object') return;
+  const n = (v) => {
+    const x = typeof v === 'number' ? v : parseFloat(v);
+    return Number.isFinite(x) ? x : 0;
+  };
+  const setVal = (id, v, dec = 2) => {
+    const el = document.getElementById(id);
+    if (!el || v === undefined || v === null || !Number.isFinite(Number(v))) return;
+    el.value = Number(v).toFixed(dec);
+  };
+  setVal('ax', n(t.ax), 3);
+  setVal('ay', n(t.ay), 3);
+  setVal('az', n(t.az), 3);
+  setVal('gx', n(t.gx), 3);
+  const spd = n(t.speed_kmph);
+  const sk = document.getElementById('speed_kmph');
+  if (sk) {
+    sk.value = spd.toFixed(1);
+    document.getElementById('speed_val').textContent = `${spd.toFixed(1)} km/h`;
+  }
+  const ang = n(t.steering_angle);
+  const sa = document.getElementById('steering_angle');
+  if (sa) {
+    sa.value = String(Math.round(ang));
+    document.getElementById('angle_val').textContent = `${Math.round(ang)}°`;
+  }
+  setVal('distance_cm', n(t.distance_cm), 2);
+  setVal('gps_speed_kmph', n(t.gps_speed_kmph), 2);
+  const tog = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.checked = n(v) > 0.5;
+  };
+  tog('braking', t.braking);
+  tog('turning', t.turning);
+  tog('pothole', t.pothole);
+  if (t.time_ms !== undefined && t.time_ms !== null) {
+    const el = document.getElementById('time_ms');
+    if (el) el.value = String(Math.round(n(t.time_ms)));
+  }
+  if (t.total_dist_km !== undefined && t.total_dist_km !== null) {
+    setVal('total_dist_km', n(t.total_dist_km), 3);
+  }
+  const mag = Math.sqrt(n(t.ax) ** 2 + n(t.ay) ** 2 + n(t.az) ** 2);
+  const am = document.getElementById('acc_mag_disp');
+  if (am) am.value = mag.toFixed(3);
+}
+
+function deriveStatusFromHealth(h) {
+  if (h >= 75) return 'GOOD';
+  if (h >= 50) return 'MODERATE';
+  if (h >= 25) return 'WARNING';
+  return 'CRITICAL';
+}
+
+function statusPalette(status) {
+  const s = (status || '').toUpperCase();
+  let statusColor, statusBg;
+  if (s.includes('GOOD')) {
+    statusColor = '#00ff9d'; statusBg = 'rgba(0,255,157,0.1)';
+  } else if (s.includes('MODERATE')) {
+    statusColor = '#00d4ff'; statusBg = 'rgba(0,212,255,0.1)';
+  } else if (s.includes('WARNING')) {
+    statusColor = '#ffb800'; statusBg = 'rgba(255,184,0,0.1)';
+  } else if (s.includes('CRITICAL')) {
+    statusColor = '#ff3c5a'; statusBg = 'rgba(255,60,90,0.1)';
+  } else {
+    statusColor = '#4a6a8a'; statusBg = 'rgba(74,106,138,0.1)';
+  }
+  return { statusColor, statusBg };
+}
+
+function trimEventLog(maxEntries) {
+  const log = document.getElementById('eventLog');
+  while (log.children.length > maxEntries) log.removeChild(log.lastChild);
+}
+
+function applyServerPredictionToUI(result, inputs, logTag) {
+  const h = parseFloat(result.health);
+  if (Number.isNaN(h)) return;
+  const status = String(result.status || deriveStatusFromHealth(h)).toUpperCase();
+  const { statusColor, statusBg } = statusPalette(status);
+
+  document.getElementById('healthValue').textContent = h.toFixed(1);
+  updateGauge(h);
+
+  const sl = document.getElementById('statusLabel');
+  sl.textContent = status.replace(/_/g, ' ');
+  sl.style.color = statusColor;
+  sl.style.background = statusBg;
+  sl.style.border = `1px solid ${statusColor}40`;
+
+  const rem = parseFloat(result.remaining_km);
+  document.getElementById('m-remaining').innerHTML = `${Math.round(rem).toLocaleString()}<span class="metric-unit">km</span>`;
+  document.getElementById('m-remaining-sub').textContent =
+    `~${(rem / 50).toFixed(0)}% of tyre life remaining`;
+
+  const wr = result.wear_rate;
+  document.getElementById('m-wear').innerHTML = `${wr}<span class="metric-unit">/s</span>`;
+  document.getElementById('m-wear-sub').textContent =
+    parseFloat(wr) > 0.05 ? 'High stress detected' : 'Normal wear rate';
+
+  document.getElementById('m-impact').innerHTML = `${result.event_impact}`;
+  document.getElementById('m-impact').style.color =
+    parseFloat(result.event_impact) > 0.3 ? '#ff3c5a' :
+    parseFloat(result.event_impact) > 0.1 ? '#ffb800' : '#00ff9d';
+
+  const potholeN = Number(inputs.pothole);
+  let cond = '🟢 Smooth';
+  if (potholeN) cond = '💥 Impact';
+  else if (inputs.braking && inputs.turning) cond = '🔴 Aggressive';
+  else if (inputs.braking) cond = '🛑 Braking';
+  else if (inputs.turning) cond = '🔄 Cornering';
+  else if (inputs.speed > 80) cond = '🚀 High Speed';
+
+  const evs = [inputs.braking && 'Braking', inputs.turning && 'Turning', inputs.pothole && 'Pothole'].filter(Boolean);
+  document.getElementById('m-condition').textContent = cond;
+  document.getElementById('m-condition-sub').textContent =
+    evs.length ? `Events: ${evs.join(', ')}` : 'No hazard events detected';
+
+  ['mc-remaining','mc-wear','mc-impact','mc-condition'].forEach(id => {
+    document.getElementById(id).classList.add('active');
+  });
+
+  healthHistory.push(h);
+  if (healthHistory.length > 40) healthHistory.shift();
+  drawTimeline();
+
+  addLog(h, status, result, inputs, statusColor, logTag);
+  predCount++;
+  trimEventLog(80);
+}
+
+function updateSerialAndWarningUI(payload, fetchOk) {
+  const badge = document.getElementById('serialConnBadge');
+  const warn = document.getElementById('linkWarnBadge');
+  warn.style.display = 'none';
+
+  if (!fetchOk) {
+    badge.className = 'badge serial-badge state-off';
+    badge.textContent = 'SERIAL: FETCH ERROR';
+    badge.title = 'Check Flask and network';
+    warn.style.display = 'inline-block';
+    return;
+  }
+
+  const serial = (payload && payload.serial) ? payload.serial : {};
+  const connected = !!serial.connected;
+  const port = serial.port || '—';
+  const shortPort = String(port).replace(/^.*\//, '');
+
+  if (!connected) {
+    badge.className = 'badge serial-badge state-off';
+    badge.textContent = 'ESP32 DISCONNECTED';
+    badge.title = (serial.last_error || 'not connected') + ` · ${port}`;
+    warn.style.display = 'inline-block';
+    return;
+  }
+
+  if (payload && payload.raw_telemetry) {
+    badge.className = 'badge serial-badge state-ok';
+    badge.textContent = `ESP32 LINK · ${shortPort}`;
+    badge.title = `${port} @ ${serial.baud || ''}`.trim();
+  } else {
+    badge.className = 'badge serial-badge state-wait';
+    badge.textContent = 'WAITING FOR ESP32';
+    badge.title = `Connected ${port}, no rows yet`;
+    warn.style.display = 'inline-block';
+  }
+}
+
+function applyWaitingTelemetryUI(apiStatus) {
+  const sl = document.getElementById('statusLabel');
+  const msg = String(apiStatus || 'WAITING').replace(/_/g, ' ');
+  sl.textContent = msg;
+  sl.style.color = '#ffb800';
+  sl.style.background = 'rgba(255,184,0,0.12)';
+  sl.style.border = '1px solid rgba(255,184,0,0.35)';
+}
+
+async function pollLiveData() {
+  if (dashboardMode !== 'live') return;
+  let data = null;
+  let ok = false;
+  try {
+    data = await TelemetryTransport.pullLiveSnapshot();
+    lastLivePayload = data;
+    ok = true;
+  } catch (e) {
+    lastLivePayload = null;
+    updateSerialAndWarningUI(null, false);
+    applyWaitingTelemetryUI('LINK ERROR');
+    setLiveStatus('LIVE ESP32: request failed (retrying)', 'var(--danger)');
+    return;
+  }
+
+  updateSerialAndWarningUI(data, true);
+
+  const serial = data.serial || {};
+  if (!serial.connected) {
+    applyWaitingTelemetryUI('SERIAL DISCONNECTED');
+    setLiveStatus('LIVE ESP32: serial disconnected', 'var(--danger)');
+    return;
+  }
+
+  setLiveStatus(
+    `LIVE ESP32: ${LIVE_POLL_MS}ms · port ${serial.port || '—'} · lines ok ${serial.lines_ok ?? '—'}`,
+    'var(--accent2)'
+  );
+
+  if (data.raw_telemetry) {
+    writeFormFromTelemetry(data.raw_telemetry);
+  }
+
+  if (data.tyre_health_prediction && data.raw_telemetry) {
+    const inputs = readFormInputs();
+    applyServerPredictionToUI(data.tyre_health_prediction, inputs, 'ESP32');
+  } else if (data.raw_telemetry) {
+    applyWaitingTelemetryUI(data.status || 'BUFFERING');
+  } else {
+    applyWaitingTelemetryUI(data.status || 'WAITING FOR TELEMETRY');
+  }
+}
+
+function setDashboardMode(mode) {
+  if (mode !== 'manual' && mode !== 'live') return;
+  dashboardMode = mode;
+  document.getElementById('modeManualBtn').classList.toggle('mode-active', mode === 'manual');
+  document.getElementById('modeLiveBtn').classList.toggle('mode-active', mode === 'live');
+  document.getElementById('leftPanelRoot').classList.toggle('esp32-live-lock', mode === 'live');
+  document.querySelector('.predict-btn').disabled = (mode === 'live');
+
+  if (mode === 'live') {
+    stopLiveDemo();
+    if (!esp32PollTimer) {
+      esp32PollTimer = setInterval(pollLiveData, LIVE_POLL_MS);
+      pollLiveData();
+    }
+    setLiveStatus('LIVE ESP32: starting stream…', 'var(--accent)');
+  } else {
+    if (esp32PollTimer) {
+      clearInterval(esp32PollTimer);
+      esp32PollTimer = null;
+    }
+    document.getElementById('linkWarnBadge').style.display = 'none';
+    if (lastLivePayload) updateSerialAndWarningUI(lastLivePayload, true);
+    else {
+      document.getElementById('serialConnBadge').className = 'badge serial-badge state-off';
+      document.getElementById('serialConnBadge').textContent = 'SERIAL: —';
+    }
+    setLiveStatus('Live demo: OFF');
+    setLiveButtons(false);
+  }
+}
+
+// ── TIMELINE CANVAS ─────────────────────────────────────────────────
+function drawTimeline() {
+  const canvas = document.getElementById('timelineCanvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width  = canvas.offsetWidth * devicePixelRatio;
+  canvas.height = canvas.offsetHeight * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+
+  const W = canvas.offsetWidth, H = canvas.offsetHeight;
+  const pad = { t: 10, r: 10, b: 30, l: 40 };
+  const iW = W - pad.l - pad.r, iH = H - pad.t - pad.b;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = '#1a2d4a';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + (i / 4) * iH;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    ctx.fillStyle = '#4a6a8a';
+    ctx.font = '10px Share Tech Mono';
+    ctx.textAlign = 'right';
+    ctx.fillText(100 - i * 25, pad.l - 6, y + 4);
+  }
+
+  if (healthHistory.length < 2) {
+    ctx.fillStyle = '#1a2d4a';
+    ctx.textAlign = 'center';
+    ctx.font = '11px Share Tech Mono';
+    ctx.fillText('RUN PREDICTIONS TO SEE TREND', W / 2, H / 2);
+    return;
+  }
+
+  const pts = healthHistory.map((h, i) => ({
+    x: pad.l + (i / (healthHistory.length - 1)) * iW,
+    y: pad.t + (1 - h / 100) * iH
+  }));
+
+  // Fill gradient
+  const grad = ctx.createLinearGradient(0, pad.t, 0, H - pad.b);
+  grad.addColorStop(0,   'rgba(0,212,255,0.3)');
+  grad.addColorStop(0.5, 'rgba(0,255,157,0.1)');
+  grad.addColorStop(1,   'rgba(0,0,0,0)');
+
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, H - pad.b);
+  pts.forEach(p => ctx.lineTo(p.x, p.y));
+  ctx.lineTo(pts[pts.length-1].x, H - pad.b);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Line
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) {
+    const cp = { x: (pts[i-1].x + pts[i].x) / 2, y: (pts[i-1].y + pts[i].y) / 2 };
+    ctx.quadraticCurveTo(pts[i-1].x, pts[i-1].y, cp.x, cp.y);
+  }
+  ctx.lineTo(pts[pts.length-1].x, pts[pts.length-1].y);
+  ctx.strokeStyle = '#00d4ff';
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = '#00d4ff';
+  ctx.shadowBlur = 8;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Last point dot
+  const last = pts[pts.length - 1];
+  ctx.beginPath();
+  ctx.arc(last.x, last.y, 5, 0, 2*Math.PI);
+  ctx.fillStyle = '#00ff9d';
+  ctx.shadowColor = '#00ff9d';
+  ctx.shadowBlur = 10;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+// ── PHYSICS-BASED RF EMULATOR ───────────────────────────────────────
+// This mirrors the Python Random Forest's learned function.
+// Key learned relationships:
+//   health ↓ as cumulative events ↑ & distance ↑ (primary drivers)
+//   speed, az, lateral-g modulate secondary wear
+function emulateRFPrediction(inputs) {
+  const {
+    ax, ay, az, gx, speed, angle, dist, gpsSpeed,
+    braking, turning, pothole,
+    cumBraking, cumTurning, cumPothole,
+    totalDist, timeMs
+  } = inputs;
+
+  // Time normalisation (0→1 over 2,000,000ms = 33min session)
+  const timeNorm = Math.min(timeMs / 2_000_000, 1.0);
+
+  // Speed rolling mean proxy
+  const speedRollMean = speed;
+  const speedSq = speed * speed;
+
+  // Engineered
+  const accMag   = Math.sqrt(ax*ax + ay*ay + az*az);
+  const lateralG = Math.abs(ay);
+  const suspDev  = Math.abs(dist - 25.6);
+  const eventInt = braking * 2 + turning * 1.5 + pothole * 3;
+
+  // Weighted feature contributions (matching RF importances)
+  // Primary drivers (cumulative history)
+  const cumScore =
+    cumPothole  * 0.1606 * 0.04 +
+    cumTurning  * 0.1579 * 0.015 +
+    totalDist   * 0.1504 * 0.003 +
+    cumBraking  * 0.1030 * 0.025 +
+    timeNorm    * 0.1859 * 100;
+
+  // Speed contributions
+  const speedScore =
+    speedRollMean * 0.0633 * 0.08 +
+    speed         * 0.0626 * 0.08 +
+    gpsSpeed      * 0.0553 * 0.07 +
+    speedSq       * 0.0508 * 0.0008;
+
+  // Synthetic wear accumulation (same formula as Python label creation)
+  const rawWear = WEAR_MIN + cumScore + speedScore + eventInt * 0.1;
+
+  // Map wear → health (inverse normalise)
+  const health = 100 * (1 - Math.max(0, Math.min(rawWear - WEAR_MIN, WEAR_MAX - WEAR_MIN)) / (WEAR_MAX - WEAR_MIN));
+
+  // Wear rate per second at current conditions
+  const wearRate =
+    speed * 0.0001 +
+    braking * 0.05 +
+    turning * 0.03 +
+    pothole * 0.08 +
+    lateralG * 0.002;
+
+  // Event impact
+  const eventImpact = braking * 0.4 + turning * 0.3 + pothole * 0.3;
+
+  return {
+    health:      Math.max(0, Math.min(100, health)),
+    wearRate:    wearRate.toFixed(4),
+    eventImpact: eventImpact.toFixed(3),
+    remainingKm: ((health / 100) * MAX_TYRE_KM).toFixed(0)
+  };
+}
+
+// ── MANUAL PREDICT (POST /predict) ────────────────────────────────────
+async function manualPredict() {
+  if (dashboardMode === 'live') return;
+
+  const inputs = readFormInputs();
+  const mag = Math.sqrt(inputs.ax ** 2 + inputs.ay ** 2 + inputs.az ** 2);
+  document.getElementById('acc_mag_disp').value = mag.toFixed(3);
+
+  let result;
+  try {
+    const response = await fetch("/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ax: inputs.ax, ay: inputs.ay, az: inputs.az, gx: inputs.gx,
+        speed_kmph: inputs.speed, steering_angle: inputs.angle,
+        distance_cm: inputs.dist, gps_speed_kmph: inputs.gpsSpeed,
+        braking: inputs.braking, turning: inputs.turning, pothole: inputs.pothole,
+        total_dist_km: inputs.totalDist
+      })
+    });
+    if (!response.ok) {
+      throw new Error(`API error ${response.status}`);
+    }
+    result = await response.json();
+  } catch (err) {
+    const msg = (err && err.message) ? err.message : 'Unknown error';
+    if (simDemoTimer) stopLiveDemo();
+    alert(`Prediction failed. Ensure Flask is running on http://localhost:5000.\n${msg}`);
+    return;
+  }
+
+  applyServerPredictionToUI(result, inputs, 'MANUAL');
+}
+
+/** Presets, CSV, live demo tick, and button use this entry point */
+async function predict() {
+  await manualPredict();
+}
+
+function jitter(value, spread) {
+  return value + (Math.random() * 2 - 1) * spread;
+}
+
+function setLiveStatus(text, color='var(--muted)') {
+  const el = document.getElementById('liveStatus');
+  el.textContent = text;
+  el.style.color = color;
+}
+
+function setLiveButtons(isRunning) {
+  document.getElementById('liveStartBtn').disabled = isRunning || dashboardMode === 'live';
+  document.getElementById('liveStopBtn').disabled = !isRunning || dashboardMode === 'live';
+}
+
+function tickLiveInputs() {
+  const speedBase = parseFloat(document.getElementById('speed_kmph').value) || 45;
+  const axBase = parseFloat(document.getElementById('ax').value) || -0.5;
+  const ayBase = parseFloat(document.getElementById('ay').value) || 0.1;
+  const azBase = parseFloat(document.getElementById('az').value) || 9.8;
+  const distBase = parseFloat(document.getElementById('distance_cm').value) || 25;
+  const angleBase = parseFloat(document.getElementById('steering_angle').value) || 245;
+
+  const braking = Math.random() < 0.08 ? 1 : 0;
+  const turning = Math.random() < 0.12 ? 1 : 0;
+  const pothole = Math.random() < 0.04 ? 1 : 0;
+
+  const speed = Math.max(0, Math.min(85, jitter(speedBase + (braking ? -8 : 0) + (pothole ? -3 : 0), 6)));
+  const ax = jitter(axBase - (braking ? 2.5 : 0), 0.8);
+  const ay = jitter(ayBase + (turning ? 1.8 : 0), 0.8);
+  const az = jitter(azBase + (pothole ? 2.8 : 0), 0.7);
+  const gx = jitter(turning ? 0.5 : 0.02, 0.08);
+  const dist = Math.max(10, jitter(distBase - (pothole ? 5 : 0), 0.9));
+  const gps = Math.max(0, jitter(speed, 2));
+  const angle = (angleBase + jitter(turning ? 18 : 2, 6) + 360) % 360;
+
+  simTimeMs += 1000;
+  simTotalDistKm += speed / 3600;
+
+  document.getElementById('ax').value = ax.toFixed(3);
+  document.getElementById('ay').value = ay.toFixed(3);
+  document.getElementById('az').value = az.toFixed(3);
+  document.getElementById('gx').value = gx.toFixed(3);
+  document.getElementById('distance_cm').value = dist.toFixed(2);
+  document.getElementById('speed_kmph').value = speed.toFixed(1);
+  document.getElementById('speed_val').textContent = `${speed.toFixed(1)} km/h`;
+  document.getElementById('gps_speed_kmph').value = gps.toFixed(1);
+  document.getElementById('steering_angle').value = angle.toFixed(0);
+  document.getElementById('angle_val').textContent = `${angle.toFixed(0)}°`;
+  document.getElementById('braking').checked = !!braking;
+  document.getElementById('turning').checked = !!turning;
+  document.getElementById('pothole').checked = !!pothole;
+  document.getElementById('time_ms').value = Math.round(simTimeMs);
+  document.getElementById('total_dist_km').value = simTotalDistKm.toFixed(3);
+}
+
+async function runLiveTick() {
+  tickLiveInputs();
+  await predict();
+}
+
+function startLiveDemo() {
+  if (dashboardMode === 'live') {
+    setLiveStatus('Switch to MANUAL MODE for simulated demo', 'var(--warn)');
+    return;
+  }
+  if (simDemoTimer) return;
+  simTimeMs = parseFloat(document.getElementById('time_ms').value) || 50_000;
+  simTotalDistKm = parseFloat(document.getElementById('total_dist_km').value) || 14.0;
+  setLiveButtons(true);
+  setLiveStatus('Live demo: RUNNING (1 sample/sec)', 'var(--good)');
+  runLiveTick();
+  simDemoTimer = setInterval(runLiveTick, 1000);
+}
+
+function stopLiveDemo() {
+  if (simDemoTimer) {
+    clearInterval(simDemoTimer);
+    simDemoTimer = null;
+  }
+  setLiveButtons(false);
+  if (dashboardMode === 'manual') {
+    setLiveStatus('Live demo: OFF');
+  }
+}
+
+function addLog(health, status, result, inputs, color, logTag) {
+  const log  = document.getElementById('eventLog');
+  const now  = new Date();
+  const time = now.toTimeString().slice(0,8);
+
+  const events = [];
+  if (inputs.braking) events.push('BRAKE');
+  if (inputs.turning) events.push('TURN');
+  if (inputs.pothole) events.push('POTHOLE');
+
+  const eventStr = events.length ? `[${events.join('|')}] ` : '';
+  const tag = logTag ? `[${logTag}] ` : '';
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `
+    <span class="log-time">${time}</span>
+    <span class="log-msg" style="color:${color}">
+      #${predCount + 1} ${tag}${eventStr}Health: ${health.toFixed(1)}% [${status}] — Remaining: ${Math.round(Number(result.remaining_km) || 0).toLocaleString()} km
+    </span>`;
+  log.prepend(entry);
+}
+
+// ── PRESETS ──────────────────────────────────────────────────────────
+const PRESETS = {
+  smooth:  { ax:-0.5,  ay:0.1,  az:9.8,  gx:0.01, speed:45, angle:245, dist:25, gps:44,
+             braking:false, turning:false, pothole:false, cumB:5,  cumT:10, cumP:1,  dist2:14, time:100000 },
+  braking: { ax:-4.5,  ay:0.2,  az:9.9,  gx:0.05, speed:20, angle:245, dist:24, gps:19,
+             braking:true,  turning:false, pothole:false, cumB:25, cumT:15, cumP:2,  dist2:18, time:200000 },
+  corner:  { ax:-0.8,  ay:3.2,  az:9.7,  gx:0.80, speed:60, angle:300, dist:26, gps:59,
+             braking:false, turning:true,  pothole:false, cumB:8,  cumT:40, cumP:3,  dist2:22, time:400000 },
+  pothole: { ax:-1.0,  ay:0.3,  az:13.5, gx:0.10, speed:30, angle:240, dist:16, gps:29,
+             braking:false, turning:false, pothole:true,  cumB:10, cumT:20, cumP:15, dist2:30, time:600000 },
+  highway: { ax:-0.3,  ay:0.2,  az:9.8,  gx:0.01, speed:110,angle:242, dist:25, gps:108,
+             braking:false, turning:false, pothole:false, cumB:2,  cumT:5,  cumP:0,  dist2:38, time:1200000 },
+  worn:    { ax:-1.5,  ay:1.8,  az:9.6,  gx:0.20, speed:50, angle:260, dist:23, gps:48,
+             braking:true,  turning:true,  pothole:true,  cumB:90, cumT:180,cumP:55, dist2:38, time:1900000 }
+};
+
+function loadPreset(name) {
+  if (dashboardMode === 'live') {
+    setLiveStatus('Switch to MANUAL MODE to use presets', 'var(--warn)');
+    return;
+  }
+  const p = PRESETS[name];
+  document.getElementById('ax').value            = p.ax;
+  document.getElementById('ay').value            = p.ay;
+  document.getElementById('az').value            = p.az;
+  document.getElementById('gx').value            = p.gx;
+  document.getElementById('speed_kmph').value    = p.speed;
+  document.getElementById('speed_val').textContent = p.speed + ' km/h';
+  document.getElementById('steering_angle').value = p.angle;
+  document.getElementById('angle_val').textContent = p.angle + '°';
+  document.getElementById('distance_cm').value   = p.dist;
+  document.getElementById('gps_speed_kmph').value = p.gps;
+  document.getElementById('braking').checked     = p.braking;
+  document.getElementById('turning').checked     = p.turning;
+  document.getElementById('pothole').checked     = p.pothole;
+  document.getElementById('cum_braking').value   = p.cumB;
+  document.getElementById('cum_turning').value   = p.cumT;
+  document.getElementById('cum_pothole').value   = p.cumP;
+  document.getElementById('total_dist_km').value = p.dist2;
+  document.getElementById('time_ms').value       = p.time;
+  predict();
+}
+
+// ── CSV UPLOAD ───────────────────────────────────────────────────────
+function handleCSVUpload(event) {
+  if (dashboardMode === 'live') {
+    setLiveStatus('Switch to MANUAL MODE for CSV upload', 'var(--warn)');
+    event.target.value = '';
+    return;
+  }
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    const lines  = e.target.result.split('\n').filter(l => l.trim());
+    const header = lines[0].split(',').map(h => h.trim());
+    if (lines.length < 2) { alert('CSV is empty!'); return; }
+
+    const row   = lines[1].split(',');
+    const get   = col => parseFloat(row[header.indexOf(col)]) || 0;
+    const getI  = col => parseInt(row[header.indexOf(col)])   || 0;
+
+    document.getElementById('ax').value             = get('ax').toFixed(4);
+    document.getElementById('ay').value             = get('ay').toFixed(4);
+    document.getElementById('az').value             = get('az').toFixed(4);
+    document.getElementById('gx').value             = get('gx').toFixed(4);
+    document.getElementById('speed_kmph').value     = get('speed_kmph').toFixed(1);
+    document.getElementById('speed_val').textContent = get('speed_kmph').toFixed(1) + ' km/h';
+    document.getElementById('steering_angle').value = get('steering_angle').toFixed(0);
+    document.getElementById('angle_val').textContent = get('steering_angle').toFixed(0) + '°';
+    document.getElementById('distance_cm').value    = get('distance_cm').toFixed(2);
+    document.getElementById('gps_speed_kmph').value = get('gps_speed_kmph').toFixed(2);
+    document.getElementById('braking').checked      = getI('braking') === 1;
+    document.getElementById('turning').checked      = getI('turning') === 1;
+    document.getElementById('pothole').checked      = getI('pothole') === 1;
+    document.getElementById('total_dist_km').value  = get('total_dist_km').toFixed(5);
+    document.getElementById('time_ms').value        = getI('time_ms');
+
+    // For cumulative: count all events up to row 1 (single row context)
+    document.getElementById('cum_braking').value = getI('braking');
+    document.getElementById('cum_turning').value = getI('turning');
+    document.getElementById('cum_pothole').value = getI('pothole');
+
+    // Load remaining rows for batch
+    setTimeout(() => batchPredict(lines, header), 100);
+    predict();
+  };
+  reader.readAsText(file);
+}
+
+function batchPredict(lines, header) {
+  const dataLines = lines.slice(1);
+  let cumB = 0, cumT = 0, cumP = 0;
+
+  dataLines.forEach((line, idx) => {
+    const row  = line.split(',');
+    const get  = col => parseFloat(row[header.indexOf(col)]) || 0;
+    const getI = col => parseInt(row[header.indexOf(col)])   || 0;
+
+    cumB += getI('braking');
+    cumT += getI('turning');
+    cumP += getI('pothole');
+
+    const result = emulateRFPrediction({
+      ax: get('ax'), ay: get('ay'), az: get('az'), gx: get('gx'),
+      speed: get('speed_kmph'), angle: get('steering_angle'),
+      dist:  get('distance_cm'), gpsSpeed: get('gps_speed_kmph'),
+      braking: getI('braking'), turning: getI('turning'), pothole: getI('pothole'),
+      cumBraking: cumB, cumTurning: cumT, cumPothole: cumP,
+      totalDist: get('total_dist_km'), timeMs: get('time_ms')
+    });
+
+    if (idx % 50 === 0) {   // sample every 50 rows for timeline
+      healthHistory.push(result.health);
+      if (healthHistory.length > 40) healthHistory.shift();
+    }
+  });
+
+  drawTimeline();
+  const log = document.getElementById('eventLog');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `
+    <span class="log-time">${new Date().toTimeString().slice(0,8)}</span>
+    <span class="log-msg log-good">
+      📊 Batch processed ${dataLines.length} rows from CSV — timeline updated
+    </span>`;
+  log.prepend(entry);
+}
+
+// ── DRAG & DROP ──────────────────────────────────────────────────────
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.name.endsWith('.csv')) {
+    handleCSVUpload({ target: { files: [file] }});
+  }
+});
+
+// ── INIT ─────────────────────────────────────────────────────────────
+initGauge();
+initFeatureBars();
+drawTimeline();
+window.addEventListener('resize', drawTimeline);
+
+// Auto-run smooth preset on load
+setTimeout(() => loadPreset('smooth'), 300);
+</script>
+</body>
+</html>

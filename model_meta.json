@@ -1,0 +1,97 @@
+{
+  "features": [
+    "ax",
+    "ay",
+    "az",
+    "gx",
+    "speed_kmph",
+    "steering_angle",
+    "distance_cm",
+    "gps_speed_kmph",
+    "braking",
+    "turning",
+    "pothole",
+    "acc_magnitude",
+    "ax_diff",
+    "ay_diff",
+    "az_diff",
+    "ax_roll_mean",
+    "ax_roll_std",
+    "ay_roll_mean",
+    "ay_roll_std",
+    "az_roll_mean",
+    "az_roll_std",
+    "speed_kmph_roll_mean",
+    "speed_kmph_roll_std",
+    "distance_cm_roll_mean",
+    "distance_cm_roll_std",
+    "speed_sq",
+    "lateral_g",
+    "suspension_dev",
+    "event_intensity",
+    "cumulative_braking",
+    "cumulative_turning",
+    "cumulative_pothole",
+    "total_dist_km",
+    "time_norm"
+  ],
+  "wear_min": 1.014,
+  "wear_max": 151.45046,
+  "model_type": "RandomForestRegressor",
+  "r2": 0.9997,
+  "mae": 0.2797,
+  "rmse": 0.5509,
+  "oob": 0.9996,
+  "cv_r2_mean": 0.9996,
+  "cv_r2_std": 0.0001,
+  "top_features": {
+    "time_norm": 0.1858908739639599,
+    "cumulative_pothole": 0.16064052878984383,
+    "cumulative_turning": 0.15786076249230704,
+    "total_dist_km": 0.1503783298700566,
+    "cumulative_braking": 0.10301245177159847,
+    "speed_kmph_roll_mean": 0.06326431035513772,
+    "speed_kmph": 0.06262284703787774,
+    "gps_speed_kmph": 0.055346326129014196,
+    "speed_sq": 0.050758619191261074,
+    "az_roll_mean": 0.0009536114415842431
+  },
+  "sample_stats": {
+    "ax": {
+      "mean": -1.1816,
+      "std": 0.8653,
+      "min": -5.5,
+      "max": 0.5565
+    },
+    "ay": {
+      "mean": -0.0209,
+      "std": 1.0151,
+      "min": -3.9946,
+      "max": 4.0
+    },
+    "az": {
+      "mean": 9.9204,
+      "std": 0.7409,
+      "min": 9.0155,
+      "max": 15.9966
+    },
+    "speed_kmph": {
+      "mean": 46.681,
+      "std": 26.4014,
+      "min": 0.0,
+      "max": 80.0
+    },
+    "steering_angle": {
+      "mean": 239.5393,
+      "std": 165.2588,
+      "min": 0.0,
+      "max": 359.99
+    },
+    "distance_cm": {
+      "mean": 25.6136,
+      "std": 2.9483,
+      "min": 8.06,
+      "max": 31.14
+    }
+  }
+}
